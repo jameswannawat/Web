@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bisection Method Calculator</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 30px;
+      background: #f9f9f9;
+    }
+    h2 { color: #333; }
+    label { display: block; margin: 8px 0 4px; }
+    input, button {
+      padding: 8px;
+      margin-bottom: 10px;
+      width: 200px;
+    }
+    table {
+      border-collapse: collapse;
+      margin-top: 20px;
+      width: 90%;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 6px 10px;
+      text-align: center;
+    }
+    th { background: #eee; }
+    canvas {
+      margin-top: 30px;
+      max-width: 700px;
+      background: #fff;
+      border: 1px solid #ccc;
+      padding: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Bisection Method Calculator</h2>
+  <label>Equation f(x)</label>
+  <input type="text" id="fx" value="x*x - 2">
+
+  <label>x0 (Left)</label>
+  <input type="number" step="0.01" id="x0" value="1">
+
+  <label>x1 (Right)</label>
+  <input type="number" step="0.01" id="x1" value="2">
+
+  <label>Error</label>
+  <input type="number" step="0.000001" id="tol" value="0.000001">
+
+  <label>iteration</label>
+  <input type="number" id="maxIter" value="20">
+
+  <br>
+  <button onclick="calculate()">คำนวณ</button>
+
+  <div id="result"></div>
+  <canvas id="chart"></canvas>
+
+  <script>
+  class BisectionMethod {
+    constructor(expr, x0, x1, tol, maxIter) {
+      this.expr = expr;
+      this.x0 = x0;
+      this.x1 = x1;
+      this.tol = tol;
+      this.maxIter = maxIter;
+      this.iterations = [];
+    }
+
+    f(x) {
+      return eval(this.expr.replace(/x/g, `(${x})`));
+    }
+
+    solve() {
+      let { x0, x1 } = this;
+      let f0 = this.f(x0);
+      let f1 = this.f(x1);
+
+      if (f0 * f1 > 0) throw new Error("f(x0) และ f(x1) ต้องมีเครื่องหมายต่างกัน");
+
+      let xm, fm, error = 9999;
+      for (let i = 1; i <= this.maxIter && error > this.tol; i++) {
+        xm = (x0 + x1) / 2;
+        fm = this.f(xm);
+
+        error = Math.abs((x1 - x0) / x1);
+        this.iterations.push({ i, x0, x1, xm, fm, error });
+
+        if (f0 * fm < 0) {
+          x1 = xm;
+          f1 = fm;
+        } else {
+          x0 = xm;
+          f0 = fm;
+        }
+      }
+      this.root = xm;
+      return xm;
+    }
+  }
+
+  class GraphDrawer {
+    constructor(canvasId) {
+      this.ctx = document.getElementById(canvasId).getContext("2d");
+    }
+
+    draw(expr, x0, x1, root) {
+      const f = x => eval(expr.replace(/x/g, `(${x})`));
+      let xs = [], ys = [];
+      let minX = Math.min(x0, x1) - 1;
+      let maxX = Math.max(x0, x1) + 1;
+      for (let x = minX; x <= maxX; x += 0.1) {
+        xs.push(x);
+        ys.push(f(x));
+      }
+
+      if (window.myChart) window.myChart.destroy();
+      window.myChart = new Chart(this.ctx, {
+        type: "line",
+        data: {
+          labels: xs,
+          datasets: [
+            { label: "f(x)", data: ys, borderColor: "blue", fill: false, pointRadius: 0 },
+            { label: "Root", data: [{x: root, y: f(root)}], borderColor: "red", backgroundColor: "red", pointRadius: 6, type: "scatter" }
+          ]
+        },
+        options: {
+          scales: {
+            x: { type: "linear", title: { display: true, text: "x" } },
+            y: { title: { display: true, text: "f(x)" } }
+          }
+        }
+      });
+    }
+  }
+
+  function calculate() {
+    const expr = document.getElementById("fx").value;
+    const x0 = parseFloat(document.getElementById("x0").value);
+    const x1 = parseFloat(document.getElementById("x1").value);
+    const tol = parseFloat(document.getElementById("tol").value);
+    const maxIter = parseInt(document.getElementById("maxIter").value);
+
+    try {
+      const bm = new BisectionMethod(expr, x0, x1, tol, maxIter);
+      const root = bm.solve();
+
+      let table = `<table><tr><th>Iteration</th><th>x0</th><th>x1</th><th>xm</th><th>f(xm)</th><th>Error</th></tr>`;
+      bm.iterations.forEach(r => {
+        table += `<tr>
+          <td>${r.i}</td><td>${r.x0.toFixed(6)}</td><td>${r.x1.toFixed(6)}</td>
+          <td>${r.xm.toFixed(6)}</td><td>${r.fm.toFixed(6)}</td><td>${r.error.toFixed(6)}</td>
+        </tr>`;
+      });
+      table += `</table><p><b>คำตอบประมาณ:</b> x = ${root.toFixed(6)}</p>`;
+      document.getElementById("result").innerHTML = table;
+
+      new GraphDrawer("chart").draw(expr, x0, x1, root);
+
+    } catch (e) {
+      document.getElementById("result").innerHTML = `<p style='color:red;'>${e.message}</p>`;
+    }
+  }
+  </script>
+</body>
+</html>
